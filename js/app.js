@@ -62,33 +62,71 @@
       `<i style="flex:${por[e]} 1 0;background:var(--${COLOR[e]})" data-tip="${esc(`${e}: ${por[e]} de ${total}`)}"></i>`).join('')}</div>`;
   }
 
+  // Íconos de 24x24: el estado se reconoce por forma y texto, no solo por color.
+  const ICONO = {
+    'Vigente': '<path d="M8 5.5v13l10-6.5z"/>', 'Para ampliación': '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+    'Pendiente de cierre': '<path d="M3.5 6.5h6l2 2.5h9v9.5h-17z"/>', 'En trámite de cierre': '<path d="M4 9h14l-4-4M20 15H6l4 4"/>',
+    'Falta resolución': '<path d="M6 3.5h8l4 4v13H6zM12 11v3.5M12 17.5v.01"/>', 'Cerrado': '<path d="M5 12.5l4.5 4.5L19 7.5"/>', 'Cancelado': '<path d="M7 7l10 10M17 7L7 17"/>'
+  };
+  const icono = e => `<span class="ico" style="--c:var(--${COLOR[e]})"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONO[e]}</svg></span>`;
+  const FLUJO = ['Vigente', 'Para ampliación', 'Pendiente de cierre', 'En trámite de cierre', 'Falta resolución', 'Cerrado', 'Cancelado'];
+  const DENOM = { 'Tesis': 'Tesis', 'Semillero': 'Semilleros', 'Docente': 'Docentes', 'Innovación estratégica': 'Innovación estratégica', 'Investigación formativa': 'Investigación formativa' };
+  const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+  const medidor = (v, t) => `<div class="medidor" role="img" aria-label="${v} de ${t}"><i style="width:${t ? v / t * 100 : 0}%"></i></div>`;
+  // Conteo por estado; cada uno lleva a la lista de esos proyectos.
+  const conteos = (por, c) => `<div class="conteos">${ORDEN.filter(e => por[e]).map(e => `<a href="#proyectos" data-estado="${esc(e)}"${c ? ` data-concurso="${esc(c.concurso)}" data-anio="${c.anio}"` : ''}><i class="pt" style="background:var(--${COLOR[e]})"></i>${esc(por[e] === 1 ? e : PLURAL[e])} <b>${por[e]}</b></a>`).join('')}</div>`;
+
   function vPanel() {
     const ps = proyectos(), r = Core.resumen(ps), segs = segsVivos();
     const filas = Core.porGestor(ps, segs, anioLogros), max = Math.max(1, ...filas.map(f => f.cerrados));
     const cerrados = ps.filter(p => p.estado === 'Cerrado' && Core.anioCierre(p) === anioLogros);
     const verif = [...ps.filter(p => p.estado === 'Falta resolución').map(p => ({ id: p.id, falta: ['N° de resolución'] })), ...Core.cierresPorVerificar(ps)], ag = Core.agenda(ps, estado, hoy()), porId = Object.fromEntries(ps.map(p => [p.id, p]));
     const anios = unicos([new Date().getFullYear(), anioLogros, ...ps.filter(p => p.estado === 'Cerrado').map(Core.anioCierre)]).reverse();
-    return `<h1>Panel general</h1><p class="sub">${r.total} proyectos registrados. Cada proyecto cuenta en un solo estado; pulse uno para ver su lista.</p>
-    <div class="kpis">${['Vigente', 'Para ampliación', 'Pendiente de cierre', 'En trámite de cierre', 'Falta resolución', 'Cerrado', 'Cancelado'].map(e =>
-      `<a class="kpi" href="#proyectos" data-estado="${esc(e)}"><b>${r.porEstado[e]}</b><span><i class="pt" style="background:var(--${COLOR[e]})"></i>${PLURAL[e]}</span></a>`).join('')}</div>
-    <section><div class="acc" style="justify-content:space-between"><h2>${plural(cerrados.length, 'proyecto cerrado', 'proyectos cerrados')} en ${anioLogros}, por gestor</h2>
-      <label class="casilla">Año <select id="anio-logros">${opciones(anios, anioLogros)}</select></label></div>
-      ${filas.some(f => f.cerrados) ? `<div class="barras">${filas.filter(f => f.cerrados).map(f => `<span>${esc(f.gestor)}</span><div data-tip="${esc(f.ids.map(i => porId[i].codigo).join(', '))}"><i style="width:${f.cerrados / max * 85}%"></i>${f.cerrados}</div>`).join('')}</div>` : '<p class="vacio">Aún no hay cierres con resolución de este año.</p>'}
-      <div class="tabla" style="margin-top:1rem"><table><thead><tr><th>Gestor de cierre</th><th class="num">Cerrados ${anioLogros}</th><th class="num">Falta resolución</th><th class="num">En trámite</th><th class="num">Abiertos a cargo</th><th class="num">Comunicaciones ${anioLogros}</th></tr></thead><tbody>
-      ${filas.map(f => `<tr><td><a href="#proyectos" data-gestor="${esc(f.gestor)}">${esc(f.gestor)}</a></td><td class="num">${f.cerrados}</td><td class="num">${verif.filter(v => porId[v.id].gestor === f.gestor).length}</td><td class="num">${f.enTramite}</td><td class="num">${f.asignados}</td><td class="num">${f.comunicaciones}</td></tr>`).join('')}</tbody></table></div>
-      <small>El año se toma de la fecha de cierre o, si falta, del número de resolución.</small></section>
-    ${verif.length ? `<section><h2>Falta resolución de cierre</h2><p class="sub">Se sumarán a los logros del año cuando registre el número de resolución y los pase a Cerrado.</p><div class="tabla"><table><thead><tr><th>Código</th><th>Proyecto</th><th>Gestor</th><th>Falta</th></tr></thead><tbody>
-      ${verif.map(v => { const p = porId[v.id]; return `<tr><td class="nw">${esc(p.codigo)}</td><td class="tit">${enlace(p)}</td><td>${esc(p.gestor)}</td><td>${esc(v.falta.join(', '))}</td></tr>`; }).join('')}</tbody></table></div></section>` : ''}
+    const cerrables = r.total - r.porEstado['Cancelado'], con = new Set(segs.map(s => s.proyectoId));
+    const alertas = [['#proyectos', 'data-plazo="vencido"', ps.filter(vencido).length, 'con plazo vencido', 'Abiertos cuya fecha de fin ya pasó'],
+      ['#agenda', '', ps.filter(p => abierto(p) && !con.has(p.id)).length, 'sin comunicación', 'Abiertos sin ninguna llamada ni carta registrada'],
+      ['#agenda', '', ag.filter(a => a.vencida).length, 'acciones atrasadas', 'Seguimientos programados que ya pasaron de fecha'],
+      ['#proyectos', 'data-estado="Falta resolución"', r.porEstado['Falta resolución'], 'sin resolución', 'Cierres a los que solo les falta el número']];
+    return `<h1>Panel general</h1>
+    <div class="kpis">${FLUJO.map(e => `<a class="kpi" href="#proyectos" data-estado="${esc(e)}" style="--c:var(--${COLOR[e]})">${icono(e)}<b>${r.porEstado[e]}</b><span>${PLURAL[e]}</span></a>`).join('')}</div>
+    <section class="global"><div><h2>Avance de cierre</h2><p class="grande">${pct(r.porEstado['Cerrado'], cerrables)} %</p><p class="sub">${r.porEstado['Cerrado']} cerrados de ${cerrables} proyectos, sin contar los cancelados</p>${medidor(r.porEstado['Cerrado'], cerrables)}</div>
+      <div><h2>${r.total} proyectos por estado</h2>${pila(r.porEstado, r.total)}${conteos(r.porEstado)}</div></section>
+    <h2 class="titulo">Requiere atención</h2><div class="alertas">${alertas.map(([h, d, n, a, b]) => `<a class="alerta${n ? '' : ' cero'}" href="${h}" ${d}><b>${n}</b><span><strong>${a}</strong><small>${b}</small></span></a>`).join('')}</div>
+    <div class="acc titulo"><h2>Logros por gestor en ${anioLogros}: ${plural(cerrados.length, 'proyecto cerrado', 'proyectos cerrados')}</h2><label class="casilla">Año <select id="anio-logros">${opciones(anios, anioLogros)}</select></label></div>
+    <div class="gestores">${filas.map(f => { const nom = f.gestor.replace(/^\S+\.\s+/, ''); return `<a class="gestor" href="#proyectos" data-gestor="${esc(f.gestor)}"><div class="cab"><span class="inicial" aria-hidden="true">${esc(nom.split(/\s+/).slice(0, 2).map(x => x[0]).join(''))}</span><strong>${esc(f.gestor)}</strong></div>
+      <p class="grande">${f.cerrados} <small>${f.cerrados === 1 ? 'cerrado' : 'cerrados'}</small></p><div class="medidor" data-tip="${esc(f.ids.map(i => porId[i].codigo).join(', ') || 'Sin cierres con resolución')}"><i style="width:${f.cerrados / max * 100}%"></i></div>
+      <dl class="mini"><dt>Falta resolución</dt><dd>${verif.filter(v => porId[v.id].gestor === f.gestor).length}</dd><dt>En trámite</dt><dd>${f.enTramite}</dd><dt>Abiertos a cargo</dt><dd>${f.asignados}</dd><dt>Comunicaciones</dt><dd>${f.comunicaciones}</dd></dl></a>`; }).join('')}</div>
+    <section><h2>Estado por denominación</h2>${leyenda()}<div class="denom">${TIPOS_PROY.map(tp => { const l = ps.filter(p => p.tipo === tp); if (!l.length) return ''; const x = Core.resumen(l);
+      return `<a href="#concursos" data-denom="${esc(tp)}">${esc(DENOM[tp])}</a><span class="num">${x.total}</span>${pila(x.porEstado, x.total)}<span class="num">${x.porEstado['Cerrado']} ${x.porEstado['Cerrado'] === 1 ? 'cerrado' : 'cerrados'}</span>`; }).join('')}</div></section>
     <div class="dos"><section><h2>Próximas acciones</h2>${tablaAgenda(ag.slice(0, 6))}${ag.length > 6 ? `<p><a href="#agenda">Ver las ${ag.length}</a></p>` : ''}</section>
     <section><h2>Últimas comunicaciones</h2>${segs.length ? `<ul class="linea">${segs.sort((a, b) => a.t < b.t ? 1 : -1).slice(0, 5).map(s => porId[s.proyectoId] ? `<li><b>${esc(s.tipo)}</b> · ${fechaES(s.fecha)} · ${esc(s.resultado)}<br>${enlace(porId[s.proyectoId])}<br><small>${esc(s.gestor)}</small></li>` : '').join('')}</ul>` : '<p class="vacio">Todavía no se registran. Abra un proyecto y anote la primera llamada.</p>'}</section></div>
+    ${verif.length ? `<section><h2>Falta resolución de cierre</h2><p class="sub">Se sumarán a los logros del año cuando registre el número de resolución y los pase a Cerrado.</p><div class="tabla"><table><thead><tr><th>Código</th><th>Proyecto</th><th>Gestor</th><th>Falta</th></tr></thead><tbody>
+      ${verif.map(v => { const p = porId[v.id]; return `<tr><td class="nw">${esc(p.codigo)}</td><td class="tit">${enlace(p)}</td><td>${esc(p.gestor)}</td><td>${esc(v.falta.join(', '))}</td></tr>`; }).join('')}</tbody></table></div></section>` : ''}
     <section><h2>Cierres logrados en ${anioLogros}</h2>${cerrados.length ? `<div class="tabla"><table><thead><tr><th>Código</th><th>Proyecto</th><th>Gestor</th><th>Resolución de cierre</th></tr></thead><tbody>${cerrados.map(p =>
-      `<tr><td class="nw">${esc(p.codigo)}</td><td class="tit">${enlace(p)}</td><td>${esc(p.gestor)}</td><td>${esc(p.resCierre)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vacio">Sin cierres en este año.</p>'}</section>`;
+      `<tr><td class="nw">${esc(p.codigo)}</td><td class="tit">${enlace(p)}</td><td>${esc(p.gestor)}</td><td>${esc(p.resCierre)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vacio">Sin cierres en este año.</p>'}<small>El año se toma de la fecha de cierre o, si falta, del número de resolución.</small></section>`;
   }
 
+  let filtroCon = {};
+  const llano = x => x.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   function vConcursos() {
-    const f = Core.porConcurso(proyectos());
-    return `<h1>Concursos</h1><p class="sub">Avance = cerrados sobre el total, sin contar los cancelados.</p><section>${leyenda()}<div class="tabla"><table><thead><tr><th>Concurso</th><th class="num">Proyectos</th><th style="width:40%">Estados</th><th class="num">Cerrados</th><th class="num">Avance</th></tr></thead><tbody>
-    ${f.map(c => `<tr><td><a href="#concurso/${encodeURIComponent(claveCon(c))}">${esc(c.concurso)}</a></td><td class="num">${c.total}</td><td>${pila(c.porEstado, c.total)}</td><td class="num">${c.porEstado['Cerrado']}</td><td class="num">${c.avance == null ? '' : Math.round(c.avance * 100) + ' %'}</td></tr>`).join('')}</tbody></table></div></section>`;
+    const ps = proyectos(), todos = Core.porConcurso(ps), tipos = TIPOS_PROY.filter(tp => ps.some(p => p.tipo === tp)), f = filtroCon;
+    const radio = (v, txt) => `<label class="pestana"><input type="radio" name="tipo" value="${esc(v)}"${(f.tipo || '') === v ? ' checked' : ''}><span>${esc(txt)}</span></label>`;
+    return `<h1>Concursos</h1><section><form id="f-con"><fieldset class="pestanas"><legend>Denominación</legend>${radio('', 'Todas')}${tipos.map(tp => radio(tp, DENOM[tp])).join('')}</fieldset>
+      <div class="filtros"><label>Concurso <input type="search" name="texto" value="${esc(f.texto)}" placeholder="Ej.: VII, semilleros"></label>
+      <label>Con proyectos en estado <select name="estado">${opciones(FLUJO, f.estado, 'Cualquiera')}</select></label>
+      <label>Año <select name="anio">${opciones(unicos(todos.map(c => c.anio)).reverse(), f.anio, 'Todos')}</select></label>
+      <button type="button" data-ac="limpiarCon">Limpiar filtros</button></div></form></section><div id="lista-con"></div>`;
+  }
+  function pintarConcursos() {
+    pintado = foto(); const f = filtroCon, palabras = llano(f.texto || '').split(/\s+/).filter(Boolean);
+    const ps = proyectos().filter(p => (!f.tipo || p.tipo === f.tipo) && (!f.anio || String(p.anio) === f.anio));
+    // Palabra completa o comienzo de palabra: «VI» encuentra VI, VII y VIII; «VII» no trae VI.
+    const cs = Core.porConcurso(ps).filter(c => (!f.estado || c.porEstado[f.estado]) && palabras.every(w => llano(c.concurso + ' ' + c.anio).split(/\s+/).some(x => x.startsWith(w))));
+    const claves = new Set(cs.map(claveCon)), x = Core.resumen(ps.filter(p => claves.has(claveCon(p)))), cerrables = x.total - x.porEstado['Cancelado'];
+    $('#lista-con').innerHTML = !cs.length ? '<section><p class="vacio">Ningún concurso coincide con los filtros.</p></section>' : `<section><h2>${plural(cs.length, 'concurso', 'concursos')} · ${plural(x.total, 'proyecto', 'proyectos')} · ${pct(x.porEstado['Cerrado'], cerrables)} % cerrado</h2>${pila(x.porEstado, x.total)}<div class="ley" style="margin:.75rem 0 0">${ORDEN.filter(e => x.porEstado[e]).map(e => `<span>${chip(e)} <b>${x.porEstado[e]}</b></span>`).join('')}</div></section>
+    <div class="concursos">${cs.map(c => `<article class="concurso"><div class="cab"><h3><a href="#concurso/${encodeURIComponent(claveCon(c))}">${esc(c.concurso)}</a></h3><span class="sub nw">${plural(c.total, 'proyecto', 'proyectos')}</span></div>
+      ${pila(c.porEstado, c.total)}${conteos(c.porEstado, c)}<p class="pie">${c.avance == null ? 'Todos cancelados' : `<b>${Math.round(c.avance * 100)} %</b> cerrado`}</p></article>`).join('')}</div>
+    <p class="sub" style="margin-top:1rem">El porcentaje cerrado no cuenta los cancelados.</p>`;
   }
 
   const claveCon = p => `${p.anio} ${p.concurso}`;
@@ -97,7 +135,7 @@
     if (!ps.length) return noExiste();
     const c = Core.porConcurso(ps)[0], monto = ps.reduce((a, p) => a + (p.presAprobado || 0), 0);
     return `<p><a href="#concursos">← Concursos</a></p><h1>${esc(nombre)}</h1><p class="sub">${plural(c.total, 'proyecto', 'proyectos')}${monto ? ` · ${soles(monto)} aprobados` : ''}${c.avance == null ? '' : ` · avance de cierre ${Math.round(c.avance * 100)} %`}</p>
-    <section><div class="ley">${ORDEN.filter(e => c.porEstado[e]).map(e => `<span>${chip(e)} <b>${c.porEstado[e]}</b></span>`).join('')}</div>${pila(c.porEstado, c.total)}</section><section>${tablaProyectos(ps)}</section>`;
+    <section>${pila(c.porEstado, c.total)}${conteos(c.porEstado, c)}</section><section>${tablaProyectos(ps)}</section>`;
   }
 
   function tablaProyectos(ps) {
@@ -118,9 +156,10 @@
     <label>Gestor <select name="gestor">${opciones(listaGestores(), filtro.gestor, 'Todos')}</select></label>
     <label>Tipo <select name="tipo">${opciones(unicos(ps.map(p => p.tipo)), filtro.tipo, 'Todos')}</select></label>
     <label>Año <select name="anio">${opciones(unicos(ps.map(p => p.anio)).reverse(), filtro.anio, 'Todos')}</select></label>
+    <label>Plazo <select name="plazo"><option value="">Todos</option><option value="vencido"${filtro.plazo ? ' selected' : ''}>Vencido</option></select></label>
     <button type="button" data-ac="limpiar">Limpiar filtros</button></form></section><section id="lista"></section>`;
   }
-  const filtrados = () => Core.filtrar(proyectos(), { ...filtro, anio: filtro.anio ? Number(filtro.anio) : '' });
+  const filtrados = () => Core.filtrar(proyectos(), { ...filtro, anio: filtro.anio ? Number(filtro.anio) : '' }).filter(p => filtro.plazo !== 'vencido' || vencido(p));
   function pintarLista() { pintado = foto(); const l = filtrados(); if ($('#lista')) $('#lista').innerHTML = `<h2>${plural(l.length, 'proyecto', 'proyectos')}</h2>${tablaProyectos(l)}`; }
 
   function vProyecto(id) {
@@ -215,7 +254,7 @@
   function refrescar() {
     const r = location.hash.slice(1).split('/')[0];
     if (r === 'nuevo') return;
-    if (r === 'proyectos') pintarLista(); else pintar(true);
+    if (r === 'proyectos') pintarLista(); else if (r === 'concursos') pintarConcursos(); else pintar(true);
   }
   // `enviado`: formulario ya guardado. Los demás conservan lo que se estaba escribiendo.
   function pintar(conservar, enviado) {
@@ -232,6 +271,7 @@
     for (const f of previos) { const n = $('#' + f.id); if (n?.dataset.id === f.dataset.id) { n.replaceWith(f); const d = f.closest('details'); if (d) d.open = true; } }
     if (previos.some(f => f.contains(activo))) activo.focus({ preventScroll: true });
     if (ruta === 'proyectos') pintarLista();
+    if (ruta === 'concursos') pintarConcursos();
     if (conservar) scrollTo(0, y); else { scrollTo(0, 0); $('#vista').focus({ preventScroll: true }); }
   }
   const exigirQuien = f => { if (quien) return true; $('.error', f).textContent = 'Primero elija su nombre en «Registro como», arriba.'; $('#quien').focus(); return false; };
@@ -279,6 +319,7 @@
     },
     reconectar: () => Compartir.activar(true), sincronizar: () => Compartir.sincronizar(),
     async desconectar() { if (confirm('¿Dejar de usar la carpeta compartida en este equipo? No se borra nada.')) await Compartir.desconectar(); },
+    limpiarCon() { filtroCon = {}; pintar(true); },
     limpiar() { filtro = {}; pintar(true); },
     csv() {
       const cols = [['codigo', 'Código'], ['concurso', 'Concurso'], ['anio', 'Año'], ['tipo', 'Tipo'], ['titulo', 'Proyecto'], ['tesistas', 'Tesistas'], ['asesor', 'Asesor'], ['responsable', 'Responsable'], ['estado', 'Estado'], ['detalleEstado', 'Detalle'], ['gestor', 'Gestor de cierre'], ['resCierre', 'Resolución de cierre'], ['fechaCierre', 'Fecha de cierre'], ['fin', 'Vencimiento'], ['presAprobado', 'Aprobado S/'], ['presEjecutado', 'Ejecutado S/'], ['nSeg', 'Comunicaciones'], ['ultima', 'Última comunicación']].map(([k, t]) => ({ k, t }));
@@ -361,11 +402,14 @@
     try { if (f.id !== 'f-acceso') await releer(); await h(f); } catch (x) { fallo(x); } finally { b.disabled = false; }
   });
   document.addEventListener('click', async e => {
-    const k = e.target.closest('[data-estado],[data-gestor]');
-    if (k) { filtro = k.dataset.estado ? { estado: k.dataset.estado } : { gestor: k.dataset.gestor }; if (location.hash === '#proyectos') pintar(); return; }
+    const k = e.target.closest('[data-estado],[data-gestor],[data-plazo],[data-denom]');
+    if (k) {
+      if (k.dataset.denom) { filtroCon = { tipo: k.dataset.denom }; return; }
+      filtro = { ...k.dataset }; if (location.hash === '#proyectos') pintar(); return; }
     const b = e.target.closest('[data-ac]'); if (b) try { await releer(); await ACCIONES[b.dataset.ac](b); } catch (x) { fallo(x); }
   });
-  const filtrar = e => { const f = e.target.closest('#f-filtro'); if (f) { filtro = valores(f); pintarLista(); } };
+  const filtrar = e => { const f = e.target.closest('#f-filtro'); if (f) { filtro = valores(f); pintarLista(); }
+    const c = e.target.closest('#f-con'); if (c) { filtroCon = valores(c); pintarConcursos(); } };
   document.addEventListener('input', filtrar);
   document.addEventListener('change', async e => {
     if (e.target.id === 'anio-logros') { anioLogros = Number(e.target.value); pintar(true); }
