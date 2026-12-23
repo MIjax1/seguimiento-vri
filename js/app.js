@@ -181,14 +181,16 @@
 
   function panelNube() {
     const n = Compartir.info, pasos = '<ol class="sub"><li>Entre a OneDrive en esta computadora con la cuenta compartida.</li><li>Pulse el botón y elija la carpeta del VRI dentro de OneDrive. Todos deben elegir la misma.</li><li>Si el navegador pregunta, permita guardar cambios.</li></ol>';
-    if (!Compartir.soportado) return '<p class="nota">Este navegador no puede conectarse a la carpeta de OneDrive. Use <b>Chrome o Edge en una computadora</b>. Mientras tanto, lo que registre queda solo aquí: comparta con el respaldo de abajo.</p>';
+    if (!Compartir.soportado) return '<p class="nota">Este navegador no puede conectarse a la carpeta de OneDrive (Brave, Firefox y los celulares no lo permiten). Abra esta misma página en <b>Edge o Chrome, en una computadora</b>. Mientras tanto, lo que registre queda solo aquí: comparta con el respaldo de abajo.</p>';
     if (n.fase === 'sin') return `<section><h2>Carpeta compartida de OneDrive</h2><p class="sub">Sin conectar, lo que registre queda <b>solo en este navegador</b>.</p>${pasos}<button class="pri" data-ac="carpeta">Elegir carpeta</button></section>`;
     return `<section><h2>Carpeta compartida: ${esc(n.carpeta)}</h2><p class="sub">${n.fase === 'bien' ? `Al día${n.hora ? ' · ' + esc(n.hora.toLocaleTimeString('es-PE')) : ''} · ${plural(n.equipos, 'equipo comparte', 'equipos comparten')} esta carpeta. Los cambios de los demás aparecen solos, en cuanto OneDrive los sincroniza.` : n.fase === 'permiso' ? 'El navegador necesita su permiso para volver a usar la carpeta.' : esc(n.error)}</p>
     ${n.problemas.length ? `<p class="error">Archivos sin leer: ${esc(n.problemas.join('; '))}.</p>` : ''}<div class="acc">${n.fase === 'permiso' ? '<button class="pri" data-ac="reconectar">Reconectar</button>' : '<button data-ac="sincronizar">Actualizar ahora</button>'}<button class="lig" data-ac="carpeta">Cambiar carpeta</button><button class="lig peligro" data-ac="desconectar">Desconectar</button></div></section>`;
   }
   const NUBE = { sin: 'Conectar OneDrive', permiso: 'Reconectar OneDrive', bien: 'OneDrive al día', error: 'OneDrive: revisar' };
   function pintarNube() {
-    const b = $('#nube'), n = Compartir.info; b.hidden = !Compartir.soportado; b.dataset.fase = n.fase === 'bien' && n.problemas.length ? 'error' : n.fase;
+    const b = $('#nube'), n = Compartir.info; b.hidden = false;
+    if (!Compartir.soportado) { b.dataset.fase = 'error'; b.textContent = 'OneDrive: abra en Edge o Chrome'; return; }
+    b.dataset.fase = n.fase === 'bien' && n.problemas.length ? 'error' : n.fase;
     b.textContent = NUBE[b.dataset.fase]; b.title = n.hora ? 'Última revisión: ' + n.hora.toLocaleTimeString('es-PE') : '';
   }
   function vRespaldo() {
