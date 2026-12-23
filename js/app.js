@@ -272,7 +272,11 @@
     async 'f-gestor'(f) { await agregarGestores([valores(f).nombre]); pintar(true); avisar('Gestor agregado'); }
   };
   const ACCIONES = {
-    async carpeta() { try { await Compartir.elegir(); } catch (e) { if (e.name !== 'AbortError') throw e; } },
+    async carpeta() {
+      avisar('Elija la carpeta en la ventana que se abrió. Si no la ve, búsquela detrás del navegador.');
+      try { await Compartir.elegir(); avisar(Compartir.info.fase === 'bien' ? 'Carpeta conectada: ' + Compartir.info.carpeta : 'Falta permitir el acceso: pulse «Reconectar OneDrive».'); }
+      catch (e) { if (e.name !== 'AbortError') throw e; avisar('No se conectó ninguna carpeta. Pulse otra vez «Conectar OneDrive» para intentarlo.'); }
+    },
     reconectar: () => Compartir.activar(true), sincronizar: () => Compartir.sincronizar(),
     async desconectar() { if (confirm('¿Dejar de usar la carpeta compartida en este equipo? No se borra nada.')) await Compartir.desconectar(); },
     limpiar() { filtro = {}; pintar(true); },
@@ -373,7 +377,12 @@
     t.textContent = m.dataset.tip; t.style.left = Math.max(4, Math.min(e.clientX + 12, innerWidth - t.offsetWidth - 8)) + 'px'; t.style.top = Math.max(4, e.clientY - t.offsetHeight - 10) + 'px';
   });
   addEventListener('hashchange', () => { if (!$('#app').hidden) pintar(); });
-  $('#nube').addEventListener('click', () => { if (Compartir.info.fase === 'permiso') Compartir.activar(true); else location.hash = 'respaldo'; });
+  $('#nube').addEventListener('click', () => {
+    const { fase } = Compartir.info;
+    if (Compartir.soportado && fase === 'sin') ACCIONES.carpeta().catch(fallo);
+    else if (fase === 'permiso') Compartir.activar(true).catch(fallo);
+    location.hash = 'respaldo';
+  });
   $('#salir').addEventListener('click', () => { Sesion.salir(); location.reload(); });
 
   /* ---------- Inicio ---------- */
