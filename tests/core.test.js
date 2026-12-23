@@ -160,3 +160,10 @@ test('los contactos se combinan por marca, conservan la eliminación y descartan
   igual(C.limpiarContactos({p: {t1: c(t, {tel: '<b>', dni: 7, extra: 1}), x: c('2099-01-01T00:00:00.000Z'), 'a/b': c(t)}, q: [1]}, despues),
     {p: {t1: c(t, {tel: '', dni: ''})}});
 });
+
+test('adenda y ampliación solo admiten sus valores', () => {
+  const con = (k, v) => C.validarRespaldo(C.cambiar(vacio, 'p', {[k]: v}, 'Ana', t)).ok;
+  for (const v of ['', ...C.ADENDA]) assert.ok(con('adenda', v));
+  for (const v of ['', ...C.AMPLIACION]) assert.ok(con('ampliacion', v));
+  assert.ok(!con('adenda', 'Aprobada') && !con('ampliacion', '<b>') && !con('adenda', null));
+});

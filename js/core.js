@@ -3,6 +3,8 @@
 
   const ESTADOS = Object.freeze(['Vigente', 'Para ampliación', 'Pendiente de cierre',
     'En trámite de cierre', 'Falta resolución', 'Cerrado', 'Cancelado']);
+  const ADENDA = Object.freeze(['No necesita', 'Necesita', 'En trámite', 'Con adenda']);
+  const AMPLIACION = Object.freeze(['No necesita', 'Necesita', 'Solicitada', 'Aprobada']);
   const activo = p => p.estado !== 'Cerrado' && p.estado !== 'Cancelado';
   const propio = (obj, k) => Object.hasOwn(obj, k) ? obj[k] : undefined;
   const transformar = (obj, fn) => Object.fromEntries(
@@ -180,11 +182,13 @@
   const camposTexto = 'codigo concurso tipo titulo escuela tesistas asesor responsable detalleEstado gestor resGanadores resCierre fechaCierre inicio fin observaciones';
 
   const FECHA = /^\d{4}-\d\d-\d\d$/, MARCA = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
-  const EDITABLES = ['estado', 'detalleEstado', 'gestor', 'resCierre', 'fechaCierre', 'fin', 'observaciones', 'presEjecutado'];
+  const EDITABLES = ['adenda', 'ampliacion', 'estado', 'detalleEstado', 'gestor', 'resCierre', 'fechaCierre', 'fin', 'observaciones', 'presEjecutado'];
   const pares = v => v === undefined || Array.isArray(v) && v.every(a => Array.isArray(a) && a.length === 2 && a.every(cadena));
 
   function valorValido(k, v) {
     if (k === 'id') return idValido(v);
+    if (k === 'adenda') return v === '' || ADENDA.includes(v);
+    if (k === 'ampliacion') return v === '' || AMPLIACION.includes(v);
     if (k === 'estado') return ESTADOS.includes(v);
     if (k === 'fechaCierre') return v === '' || cadena(v) && FECHA.test(v);
     if (k === 'anio') return Number.isInteger(v);
@@ -238,7 +242,7 @@
       columnas.map(c => celda(propio(f, c.k))).join(';'))].join('\r\n');
   }
 
-  const Core = {ESTADOS, crearEstado, cambiar, agregarProyecto, guardarSeguimiento,
+  const Core = {ESTADOS, ADENDA, AMPLIACION, crearEstado, cambiar, agregarProyecto, guardarSeguimiento,
     eliminarSeguimiento, aplicar, seguimientosDe, anioResolucion, anioCierre, resumen,
     porConcurso, porGestor, cierresPorVerificar, filtrar, agenda, fusionar, fusionarContactos, limpiarContactos, validarRespaldo, aCSV};
   if (typeof module!=='undefined'&&module.exports) module.exports=Core; else window.Core=Core;

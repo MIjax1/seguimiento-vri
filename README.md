@@ -7,7 +7,8 @@ Página web para seguir el cierre de los proyectos de investigación: panel gene
 1. Ingrese y elija su nombre en **Registro como**.
 2. Abra un proyecto y use **Registrar comunicación** para anotar llamadas, cartas o reuniones y adjuntar la evidencia.
 3. Cuando salga la resolución, cambie el estado a **Cerrado** en **Actualizar estado**. El panel se actualiza solo.
-4. Si todavía no sale la resolución, use el estado **Falta resolución**.
+4. En **Concursos** están todos los proyectos agrupados por concurso. Ahí mismo se cambia el estado, la adenda, la ampliación y el gestor: se guarda al elegir.
+5. Si todavía no sale la resolución, use el estado **Falta resolución**.
 
 ## Trabajar en equipo con OneDrive
 

@@ -106,27 +106,66 @@
       `<tr><td class="nw">${esc(p.codigo)}</td><td class="tit">${enlace(p)}</td><td>${esc(p.gestor)}</td><td>${esc(p.resCierre)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vacio">Sin cierres en este año.</p>'}<small>El año se toma de la fecha de cierre o, si falta, del número de resolución.</small></section>`;
   }
 
-  let filtroCon = {};
+  /* Concursos: cada uno con todos sus proyectos y el seguimiento editable en la misma tabla. */
+  const AVISOS = { 'Necesita adenda': p => p.adenda === 'Necesita', 'Adenda en trámite': p => p.adenda === 'En trámite', 'Necesita ampliación': p => p.ampliacion === 'Necesita', 'Ampliación solicitada': p => p.ampliacion === 'Solicitada',
+    'Adenda o ampliación por definir': p => abierto(p) && (!p.adenda || !p.ampliacion) };
+  let filtroCon = {}, desplegados = null; // null: todavía no se eligió cuáles abrir
   const llano = x => x.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   function vConcursos() {
     const ps = proyectos(), todos = Core.porConcurso(ps), tipos = TIPOS_PROY.filter(tp => ps.some(p => p.tipo === tp)), f = filtroCon;
     const radio = (v, txt) => `<label class="pestana"><input type="radio" name="tipo" value="${esc(v)}"${(f.tipo || '') === v ? ' checked' : ''}><span>${esc(txt)}</span></label>`;
-    return `<h1>Concursos</h1><section><form id="f-con"><fieldset class="pestanas"><legend>Denominación</legend>${radio('', 'Todas')}${tipos.map(tp => radio(tp, DENOM[tp])).join('')}</fieldset>
-      <div class="filtros"><label>Concurso <input type="search" name="texto" value="${esc(f.texto)}" placeholder="Ej.: VII, semilleros"></label>
-      <label>Con proyectos en estado <select name="estado">${opciones(FLUJO, f.estado, 'Cualquiera')}</select></label>
-      <label>Año <select name="anio">${opciones(unicos(todos.map(c => c.anio)).reverse(), f.anio, 'Todos')}</select></label>
+    return `<h1>Seguimiento por concurso</h1><section><form id="f-con"><fieldset class="pestanas"><legend>Denominación</legend>${radio('', 'Todas')}${tipos.map(tp => radio(tp, DENOM[tp])).join('')}</fieldset>
+      <div class="filtros"><label>Concurso <select name="clave"><option value="">Todos</option>${todos.map(c => `<option value="${esc(claveCon(c))}"${f.clave === claveCon(c) ? ' selected' : ''}>${esc(c.concurso)}</option>`).join('')}</select></label>
+      <label>Estado <select name="estado">${opciones(FLUJO, f.estado, 'Todos')}</select></label>
+      <label>Adenda y ampliación <select name="aviso">${opciones(Object.keys(AVISOS), f.aviso, 'Todos')}</select></label>
+      <label>Buscar proyecto o persona <input type="search" name="texto" value="${esc(f.texto)}"></label>
       <button type="button" data-ac="limpiarCon">Limpiar filtros</button></div></form></section><div id="lista-con"></div>`;
   }
+  // Selector que guarda al cambiar. El color lo da el valor; el texto siempre está presente.
+  const rapido = (p, campo, lista, vacio, nombre) => `<select class="rap" data-rap="${campo}" data-id="${esc(p.id)}" data-v="${esc(p[campo] || '')}" aria-label="${nombre} de ${esc(p.codigo)}"${campo === 'estado' ? ` style="--c:var(--${COLOR[p.estado]})"` : ''}>${opciones(lista, p[campo], vacio)}</select>`;
+  function tablaSeguimiento(ps) {
+    const gs = listaGestores();
+    return `<div class="tabla"><table class="seg"><thead><tr><th>Código</th><th>Proyecto</th><th>Estado</th><th>Adenda</th><th>Ampliación</th><th>Vence</th><th>Gestor de cierre</th><th>Última comunicación</th></tr></thead><tbody>${ps.map(p => {
+      const s = Core.seguimientosDe(estado, p.id)[0];
+      return `<tr><td class="nw">${esc(p.codigo)}</td><td class="tit">${enlace(p)}<small>${esc(personas(p))}</small></td>
+      <td>${rapido(p, 'estado', FLUJO, null, 'Estado')}<small>${esc(p.estado === 'Cerrado' ? p.resCierre : p.detalleEstado)}</small></td><td>${rapido(p, 'adenda', Core.ADENDA, 'Por definir', 'Adenda')}</td><td>${rapido(p, 'ampliacion', Core.AMPLIACION, 'Por definir', 'Ampliación')}</td>
+      <td class="nw ${vencido(p) ? 'venc' : ''}">${fechaES(p.fin)}${vencido(p) ? '<small class="venc">vencido</small>' : ''}</td><td>${rapido(p, 'gestor', gs, 'Sin asignar', 'Gestor')}</td>
+      <td>${s ? `${fechaES(s.fecha)} · ${esc(s.tipo)}<small>${esc(s.resultado)}</small>` : ''}<a class="nw" href="#proyecto/${encodeURIComponent(p.id)}">${s ? 'Ver o agregar' : 'Registrar'}</a></td></tr>`;
+    }).join('')}</tbody></table></div>`;
+  }
   function pintarConcursos() {
-    pintado = foto(); const f = filtroCon, palabras = llano(f.texto || '').split(/\s+/).filter(Boolean);
-    const ps = proyectos().filter(p => (!f.tipo || p.tipo === f.tipo) && (!f.anio || String(p.anio) === f.anio));
-    // Palabra completa o comienzo de palabra: «VI» encuentra VI, VII y VIII; «VII» no trae VI.
-    const cs = Core.porConcurso(ps).filter(c => (!f.estado || c.porEstado[f.estado]) && palabras.every(w => llano(c.concurso + ' ' + c.anio).split(/\s+/).some(x => x.startsWith(w))));
-    const claves = new Set(cs.map(claveCon)), x = Core.resumen(ps.filter(p => claves.has(claveCon(p)))), cerrables = x.total - x.porEstado['Cancelado'];
-    $('#lista-con').innerHTML = !cs.length ? '<section><p class="vacio">Ningún concurso coincide con los filtros.</p></section>' : `<section><h2>${plural(cs.length, 'concurso', 'concursos')} · ${plural(x.total, 'proyecto', 'proyectos')} · ${pct(x.porEstado['Cerrado'], cerrables)} % cerrado</h2>${pila(x.porEstado, x.total)}<div class="ley" style="margin:.75rem 0 0">${ORDEN.filter(e => x.porEstado[e]).map(e => `<span>${chip(e)} <b>${x.porEstado[e]}</b></span>`).join('')}</div></section>
-    <div class="concursos">${cs.map(c => `<article class="concurso"><div class="cab"><h3><a href="#concurso/${encodeURIComponent(claveCon(c))}">${esc(c.concurso)}</a></h3><span class="sub nw">${plural(c.total, 'proyecto', 'proyectos')}</span></div>
-      ${pila(c.porEstado, c.total)}${conteos(c.porEstado, c)}<p class="pie">${c.avance == null ? 'Todos cancelados' : `<b>${Math.round(c.avance * 100)} %</b> cerrado`}</p></article>`).join('')}</div>
-    <p class="sub" style="margin-top:1rem">El porcentaje cerrado no cuenta los cancelados.</p>`;
+    pintado = foto(); const f = filtroCon, todos = proyectos(), foco = document.activeElement?.dataset?.rap && { ...document.activeElement.dataset };
+    const afina = f.estado || f.aviso || f.texto;
+    const ve = p => (!f.estado || p.estado === f.estado) && (!f.aviso || AVISOS[f.aviso]?.(p));
+    const ps = Core.filtrar(todos.filter(p => (!f.tipo || p.tipo === f.tipo) && (!f.clave || claveCon(p) === f.clave)), { texto: f.texto }).filter(ve);
+    const grupos = Core.porConcurso(ps).map(g => { const k = claveCon(g), t = todos.filter(p => claveCon(p) === k); return { k, c: Core.porConcurso(t)[0], t, vis: ps.filter(p => claveCon(p) === k) }; });
+    // La primera vez se abre el concurso con más proyectos por cerrar.
+    if (!desplegados) desplegados = new Set(grupos.length ? [grupos.reduce((a, b) => b.t.filter(abierto).length > a.t.filter(abierto).length ? b : a).k] : []);
+    const abrir = g => grupos.length <= 2 || desplegados.has(g.k);
+    $('#lista-con').innerHTML = !grupos.length ? '<section><p class="vacio">Ningún proyecto coincide con los filtros.</p></section>' : `<div class="acc titulo"><h2>${plural(grupos.length, 'concurso', 'concursos')} · ${plural(ps.length, 'proyecto', 'proyectos')}</h2>${grupos.length > 2 ? '<div class="acc"><button data-ac="abrirCon">Abrir todos</button><button data-ac="cerrarCon">Cerrar todos</button></div>' : ''}</div>
+    ${grupos.map(g => { const n = q => g.t.filter(q).length, a = n(AVISOS['Necesita adenda']), m = n(AVISOS['Necesita ampliación']) + n(AVISOS['Ampliación solicitada']); return `<details class="grupo" data-k="${esc(g.k)}"${abrir(g) ? ' open' : ''}><summary><span class="nom">${esc(g.c.concurso)}</span><span class="cab2">${plural(g.c.total, 'proyecto', 'proyectos')} · <b>${g.c.porEstado['Cerrado']}</b> ${g.c.porEstado['Cerrado'] === 1 ? 'cerrado' : 'cerrados'}${a ? ` · <mark>${a} ${a === 1 ? 'necesita' : 'necesitan'} adenda</mark>` : ''}${m ? ` · <mark>${m} por ampliar</mark>` : ''}</span>${pila(g.c.porEstado, g.c.total)}</summary>
+      <div class="cuerpo">${conteosTexto(g.c.porEstado)}${afina ? `<p class="sub">Mostrando ${g.vis.length} de ${g.c.total} según los filtros.</p>` : ''}${tablaSeguimiento(g.vis)}</div></details>`; }).join('')}`;
+    if (foco) [...document.querySelectorAll('#lista-con .rap')].find(e => e.dataset.id === foco.id && e.dataset.rap === foco.rap)?.focus({ preventScroll: true });
+  }
+  const conteosTexto = por => `<div class="ley">${ORDEN.filter(e => por[e]).map(e => `<span>${chip(e)} <b>${por[e]}</b></span>`).join('')}</div>`;
+
+  // Cambio hecho desde la tabla. Devuelve false si no se guardó.
+  async function cambioRapido(sel) {
+    const { id, rap } = sel.dataset, v = sel.value;
+    await releer(); const p = proyectos().find(x => x.id === id), c = { [rap]: v };
+    if (!quien) { avisar('Primero elija su nombre en «Registro como», arriba.'); $('#quien').focus(); return false; }
+    if (rap === 'estado') {
+      if (v === 'Cerrado' && !/\d/.test(p.resCierre)) {
+        const n = prompt('N° de resolución de cierre (si aún no sale, cancele y elija «Falta resolución»):', '');
+        if (!n || !/\d/.test(n)) { avisar('No se cerró: falta el número de resolución.'); return false; }
+        c.resCierre = n.trim().slice(0, 300);
+      }
+      if (v === 'Cerrado' && !p.gestor) c.gestor = quien;
+      if (p.detalleEstado) c.detalleEstado = ''; // el detalle era del estado anterior
+    }
+    await guardar(Core.cambiar(estado, id, c, quien, ahora()));
+    avisar(`${p.codigo} guardado${c.gestor && rap === 'estado' ? '. Gestor de cierre: ' + c.gestor : ''}`);
+    return true;
   }
 
   const claveCon = p => `${p.anio} ${p.concurso}`;
@@ -135,7 +174,7 @@
     if (!ps.length) return noExiste();
     const c = Core.porConcurso(ps)[0], monto = ps.reduce((a, p) => a + (p.presAprobado || 0), 0);
     return `<p><a href="#concursos">← Concursos</a></p><h1>${esc(nombre)}</h1><p class="sub">${plural(c.total, 'proyecto', 'proyectos')}${monto ? ` · ${soles(monto)} aprobados` : ''}${c.avance == null ? '' : ` · avance de cierre ${Math.round(c.avance * 100)} %`}</p>
-    <section>${pila(c.porEstado, c.total)}${conteos(c.porEstado, c)}</section><section>${tablaProyectos(ps)}</section>`;
+    <section>${pila(c.porEstado, c.total)}${conteos(c.porEstado, c)}</section><section>${tablaSeguimiento(ps)}</section>`;
   }
 
   function tablaProyectos(ps) {
@@ -168,7 +207,7 @@
     const segs = Core.seguimientosDe(estado, id), tels = contactosDe(id);
     const dato = (t, v) => v ? `<dt>${t}</dt><dd>${esc(v)}</dd>` : '';
     const cambios = Object.entries(estado.cambios[id] || {}).sort((a, b) => a[1].t < b[1].t ? 1 : -1);
-    const NOM = { estado: 'Estado', detalleEstado: 'Detalle', gestor: 'Gestor', resCierre: 'Resolución de cierre', fechaCierre: 'Fecha de cierre', fin: 'Vencimiento', observaciones: 'Observaciones', presEjecutado: 'Presupuesto ejecutado' };
+    const NOM = { adenda: 'Adenda', ampliacion: 'Ampliación', estado: 'Estado', detalleEstado: 'Detalle', gestor: 'Gestor', resCierre: 'Resolución de cierre', fechaCierre: 'Fecha de cierre', fin: 'Vencimiento', observaciones: 'Observaciones', presEjecutado: 'Presupuesto ejecutado' };
     return `<p><a href="#concurso/${encodeURIComponent(claveCon(p))}">← ${esc(p.concurso)}</a></p><h1>${esc(p.titulo)}</h1>
     <p class="sub">${esc(p.codigo)} · ${chip(p.estado)}${p.detalleEstado ? ' · ' + esc(p.detalleEstado) : ''}</p>
     <div class="ficha"><div>
@@ -187,6 +226,7 @@
         <details style="margin-top:.75rem"><summary>Agregar contacto</summary><form id="f-tel" class="form" data-id="${esc(id)}" style="margin-top:.6rem"><label>Nombre <input name="nombre" maxlength="120" required></label><label>Rol <select name="rol">${opciones(['Tesista', 'Asesor(a)', 'Responsable'])}</select></label><label>Celular <input name="tel" inputmode="numeric" pattern="9[0-9]{8}" title="9 dígitos, empieza con 9" required></label><label>DNI <input name="dni" inputmode="numeric" pattern="[0-9]{8}" title="8 dígitos"></label><label class="ancho">Domicilio <input name="dir" maxlength="200"></label><div class="ancho"><button>Agregar</button></div></form></details></section>
       <section><h2>Actualizar estado</h2><form id="f-estado" class="form" data-id="${esc(id)}">
         <label>Estado <select name="estado">${opciones(ORDEN, p.estado)}</select></label><label>Gestor de cierre <select name="gestor">${opciones(listaGestores(), p.gestor, 'Sin asignar')}</select></label>
+        <label>Adenda <select name="adenda">${opciones(Core.ADENDA, p.adenda, 'Por definir')}</select></label><label>Ampliación <select name="ampliacion">${opciones(Core.AMPLIACION, p.ampliacion, 'Por definir')}</select></label>
         <label class="ancho">Detalle del estado <input name="detalleEstado" maxlength="300" value="${esc(p.detalleEstado)}"></label>
         <label class="ancho">N° de resolución de cierre <input name="resCierre" maxlength="300" value="${esc(p.resCierre)}" placeholder="Resolución de Consejo Universitario N° 000-2026-CU-UNAJ"></label>
         <label>Fecha de cierre <input type="date" name="fechaCierre" value="${esc(p.fechaCierre)}"></label><label>Vencimiento <input type="date" name="fin" value="${/^\d{4}-\d\d-\d\d$/.test(p.fin) ? esc(p.fin) : ''}"></label>
@@ -320,9 +360,10 @@
     reconectar: () => Compartir.activar(true), sincronizar: () => Compartir.sincronizar(),
     async desconectar() { if (confirm('¿Dejar de usar la carpeta compartida en este equipo? No se borra nada.')) await Compartir.desconectar(); },
     limpiarCon() { filtroCon = {}; pintar(true); },
+    abrirCon() { desplegados = new Set(proyectos().map(claveCon)); pintarConcursos(); }, cerrarCon() { desplegados = new Set(); pintarConcursos(); },
     limpiar() { filtro = {}; pintar(true); },
     csv() {
-      const cols = [['codigo', 'Código'], ['concurso', 'Concurso'], ['anio', 'Año'], ['tipo', 'Tipo'], ['titulo', 'Proyecto'], ['tesistas', 'Tesistas'], ['asesor', 'Asesor'], ['responsable', 'Responsable'], ['estado', 'Estado'], ['detalleEstado', 'Detalle'], ['gestor', 'Gestor de cierre'], ['resCierre', 'Resolución de cierre'], ['fechaCierre', 'Fecha de cierre'], ['fin', 'Vencimiento'], ['presAprobado', 'Aprobado S/'], ['presEjecutado', 'Ejecutado S/'], ['nSeg', 'Comunicaciones'], ['ultima', 'Última comunicación']].map(([k, t]) => ({ k, t }));
+      const cols = [['codigo', 'Código'], ['concurso', 'Concurso'], ['anio', 'Año'], ['tipo', 'Tipo'], ['titulo', 'Proyecto'], ['tesistas', 'Tesistas'], ['asesor', 'Asesor'], ['responsable', 'Responsable'], ['estado', 'Estado'], ['detalleEstado', 'Detalle'], ['adenda', 'Adenda'], ['ampliacion', 'Ampliación'], ['gestor', 'Gestor de cierre'], ['resCierre', 'Resolución de cierre'], ['fechaCierre', 'Fecha de cierre'], ['fin', 'Vencimiento'], ['presAprobado', 'Aprobado S/'], ['presEjecutado', 'Ejecutado S/'], ['nSeg', 'Comunicaciones'], ['ultima', 'Última comunicación']].map(([k, t]) => ({ k, t }));
       descargar(`proyectos-${hoy()}.csv`, Core.aCSV(filtrados().map(p => { const s = Core.seguimientosDe(estado, p.id); return { ...p, nSeg: s.length, ultima: s[0] ? `${s[0].fecha} ${s[0].tipo}: ${s[0].detalle}` : '' }; }), cols), 'text/csv;charset=utf-8');
     },
     async archivo(b) {
@@ -412,10 +453,12 @@
     const c = e.target.closest('#f-con'); if (c) { filtroCon = valores(c); pintarConcursos(); } };
   document.addEventListener('input', filtrar);
   document.addEventListener('change', async e => {
+    if (e.target.dataset.rap) { const s = e.target; try { if (await cambioRapido(s)) { if (location.hash === '#concursos') pintarConcursos(); else pintar(true); } else s.value = s.dataset.v; } catch (x) { s.value = s.dataset.v; fallo(x); } }
     if (e.target.id === 'anio-logros') { anioLogros = Number(e.target.value); pintar(true); }
     if (e.target.id === 'quien') { quien = e.target.value; await Almacen.poner('quien', quien); }
     if (e.target.id === 'importar' && e.target.files[0]) try { await importar(e.target.files[0]); pintar(true); avisar('Importado correctamente'); } catch (x) { $('#e-importar').textContent = 'No se importó: ' + x.message; }
   });
+  document.addEventListener('toggle', e => { const d = e.target; if (!d.matches?.('.grupo') || !d.isConnected || !desplegados) return; if (d.open) desplegados.add(d.dataset.k); else desplegados.delete(d.dataset.k); }, true);
   document.addEventListener('pointermove', e => {
     const m = e.target.closest?.('[data-tip]'), t = $('#tip'); t.hidden = !m; if (!m) return;
     t.textContent = m.dataset.tip; t.style.left = Math.max(4, Math.min(e.clientX + 12, innerWidth - t.offsetWidth - 8)) + 'px'; t.style.top = Math.max(4, e.clientY - t.offsetHeight - 10) + 'px';

@@ -66,7 +66,7 @@ CONCURSO = {("DO", 2018): "V Concurso Docente 2018", ("SE", 2019): "VI Concurso 
     ("TE", 2021): "IV Concurso de Tesis 2021", ("TE", 2022): "Proyectos de Tesis 2022", ("TE", 2023): "VI Concurso de Tesis 2023"}
 PLURAL = {"DO": "Docentes", "SE": "Semilleros", "TE": "Tesis", "IE": "Innovación estratégica", "IF": "Investigación formativa"}
 BASE = dict(codigo="", anio=0, concurso="", tipo="", titulo="", escuela="", linea="", tesistas="", asesor="", responsable="",
-    estado="", detalleEstado="", gestor="", resGanadores="", contrato="", resCierre="", fechaCierre="", informeCierre="",
+    estado="", detalleEstado="", adenda="", ampliacion="", gestor="", resGanadores="", contrato="", resCierre="", fechaCierre="", informeCierre="",
     presAprobado=None, presEjecutado=None, inicio="", fin="", pilar="", repositorio="", sgi="", observaciones="", antecedentes=[], fuente="")
 
 proyectos, contactos, avisos = [], {}, []
@@ -147,6 +147,7 @@ for f in range(8, 106):
         p.update(tesistas=s(r[1]), asesor=s(r[2]), escuela=escuela(r[3]), linea=s(r[5]), resGanadores=s(r[7]), presAprobado=monto(r[10]),
             fin=fecha(r[23]), pilar=s(r[39]), repositorio=s(r[45]), sgi=s(r[46]), observaciones=s(r[42]),
             detalleEstado="Figura con renuncia: verificar" if r[20] == 1 else "Contrato vencido",
+            adenda="Con adenda" if "ADENDA" in s(r[44]).upper() else "", ampliacion="Aprobada" if s(r[32]).upper().startswith("SI") else "",
             antecedentes=[("Desembolso", s(r[22])), ("Informes DITT", s(r[30])), ("Informes DITT 2025", s(r[40])), ("Informe EGI", s(r[41])), ("Adenda", s(r[44]))])
         contacto(p["id"], ("t1", "Tesista", a, r[17], r[11], r[14]), ("t2", "Tesista", b, r[18], r[12], r[15]), ("as", "Asesor(a)", r[2], r[19], r[13], r[16]))
     if anio in (2018, 2021, 2022, 2023) or (t, anio) in (("TE", 2019), ("SE", 2019)):
@@ -175,9 +176,12 @@ for r in filas(W["DATOS"]):
     elif q and ("AMPLIACION" in s(q[54]).upper() or "AMPLIACION" in s(q[59]).upper()): est, dets = "Para ampliación", s(q[59]) or "Presentó nueva solicitud"
     elif q and q[53]: est, dets = "Vigente", "Modificación aprobada con RCU N° 048-2026"
     else: est, dets = "Vigente", "Ampliación de 6 meses aprobada" if n != 14 else "En ejecución; acta de cierre prevista para abril"
+    # Adenda: solo la de modificación (2025-2026); la de adecuación de 2024 la tienen casi todos.
+    ade = "Con adenda" if s(r[47]) or "ADENDA DE MODIFICACION" in s(r[43]).upper() else ""
+    amp = ("" if est == "Cancelado" else "Aprobada" if est == "Vigente" else "Solicitada" if s(q[54]) else "Necesita")
     a, b = dos(r[1])
     p = agregar(f"VII24-{n:02d}", codigo=f"VII-{n:02d}", anio=2024, tipo="Tesis", concurso="VII Concurso de Tesis 2024", titulo=s(r[4]), escuela=escuela(r[3]),
-        linea=s(r[5]), tesistas=s(r[1]), asesor=s(r[2]), estado=est, detalleEstado=dets, resGanadores=s(r[10]), contrato=s(r[13]), presAprobado=monto(r[15]),
+        linea=s(r[5]), tesistas=s(r[1]), asesor=s(r[2]), estado=est, detalleEstado=dets, adenda=ade, ampliacion=amp, resGanadores=s(r[10]), contrato=s(r[13]), presAprobado=monto(r[15]),
         fin=fecha(r[28]), pilar=s(r[39]), repositorio=s(q[56]) if q else "", sgi=s(q[57]) if q else "", observaciones=s(r[43]), antecedentes=ant[1:], fuente=f"VII Concurso, N° {n}")
     contacto(p["id"], ("t1", "Tesista", a, r[22], r[16], r[19]), ("t2", "Tesista", b, r[23], r[17], r[20]), ("as", "Asesor(a)", r[2], r[24], r[18], r[21]))
 if vistos != len(seg): avisos.append(f"VII concurso: {vistos} de {len(seg)} proyectos de la hoja '25 Proyectos' emparejados")
@@ -187,13 +191,15 @@ domicilio = {}  # los domicilios del VIII están en el archivo principal: se cru
 for r in M["VIII TESIS 2024"].iter_rows(values_only=True):
     for d, c in ((r[9], r[10]), (r[11], r[13])):
         if dni(d): domicilio[dni(d)] = s(c)
+sit8 = {int(r[0]): s(r[16]).upper() for r in filas(M["VIII TESIS 2024"])}
 for r in filas(libro("*VIII Concurso*.xlsx")["2026"]):
-    n = int(r[0]); nota = s(r[37]).upper()
+    n = int(r[0]); ade = "Necesita" if "NO TIENE ADENDA" in sit8.get(n, "") else "En trámite" if "ADENDA" in sit8.get(n, "") else ""
+    nota = s(r[37]).upper()
     est, dets = (("Cancelado", "Renuncia") if nota == "RENUNCIO" else ("Para ampliación", "Solicitud en proceso") if nota == "EN PROCESO"
                  else ("Pendiente de cierre", "Contrato vencido"))
     a, b = dos(r[1])
     p = agregar(f"VIII24-{n:02d}", codigo=f"VIII-{n:02d}", anio=2024, tipo="Tesis", concurso="VIII Concurso de Tesis 2024", titulo=s(r[4]), escuela=escuela(r[3]),
-        linea=s(r[5]), tesistas=s(r[1]), asesor=s(r[2]), estado=est, detalleEstado=dets, resGanadores=s(r[7]), contrato=s(r[11]), presAprobado=monto(r[10]), fin=fecha(r[20]),
+        linea=s(r[5]), tesistas=s(r[1]), asesor=s(r[2]), estado=est, detalleEstado=dets, adenda=ade, ampliacion="Solicitada" if est == "Para ampliación" else "", resGanadores=s(r[7]), contrato=s(r[11]), presAprobado=monto(r[10]), fin=fecha(r[20]),
         pilar=s(r[28]) or s(r[29]), repositorio=s(r[38]), sgi=s(r[39]), observaciones=s(r[32]),
         antecedentes=[("Informe DITT", s(r[30])), ("Seguimiento PILAR", s(r[36])), ("Notas", s(r[41]))], fuente=f"VIII Concurso, N° {n}")
     contacto(p["id"], ("t1", "Tesista", a, r[16], r[13], domicilio.get(dni(r[13]))), ("t2", "Tesista", b, r[17], r[14], domicilio.get(dni(r[14]))),
