@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<title>Seguimiento de cierre de proyectos · VRI UNAJ</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f3d3e'/%3E%3Cpath d='M8 17l5 5 11-12' stroke='white' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<div id="acceso" hidden>
+  <form id="f-acceso">
+    <p class="marca">VRI · UNAJ</p>
+    <h1>Seguimiento de cierre de proyectos</h1>
+    <label>Usuario <input name="usuario" autocomplete="username" autocapitalize="none" required autofocus></label>
+    <label>Contraseña <input name="clave" type="password" autocomplete="current-password" required></label>
+    <p class="error" role="alert"></p>
+    <button class="pri">Ingresar</button>
+  </form>
+</div>
+<div id="app" hidden>
+  <header>
+    <a class="marca" href="#panel">VRI · UNAJ <span>Cierre de proyectos</span></a>
+    <nav aria-label="Principal"></nav>
+    <div class="quien"><button id="nube" class="lig" hidden></button><label>Registro como <select id="quien"></select></label><button id="salir" class="lig">Salir</button></div>
+  </header>
+  <main id="vista" tabindex="-1"></main>
+</div>
+<div id="tip" role="tooltip" hidden></div>
+<div id="aviso" role="status" aria-live="polite"></div>
+<noscript>Esta página necesita JavaScript.</noscript>
+<script src="datos/proyectos.js"></script>
+<script src="js/core.js"></script>
+<script src="js/almacen.js"></script>
+<script src="js/compartir.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
